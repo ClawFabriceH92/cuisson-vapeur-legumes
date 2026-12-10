@@ -30,7 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.trucdecomptable.cuissonvapeur.R
+import com.trucdecomptable.cuissonvapeur.domain.plan.CookingStepState
 import com.trucdecomptable.cuissonvapeur.ui.theme.GoalReachedGreen
+import java.util.Locale
 
 /**
  * EF-18/EF-20..EF-24: the active-timer screen — MM:SS countdown + progress
@@ -42,8 +44,22 @@ import com.trucdecomptable.cuissonvapeur.ui.theme.GoalReachedGreen
 fun TimerScreen(onSessionEnded: () -> Unit, viewModel: TimerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(state.isActive) {
-        if (!state.isActive) onSessionEnded()
+    // Report §2.5: stateIn's initial value is isLoading=true, so this effect
+    // can only conclude "no session" after Room has actually emitted once.
+    LaunchedEffect(state.isLoading, state.isActive) {
+        if (!state.isLoading && !state.isActive) onSessionEnded()
+    }
+
+    if (state.isLoading) {
+        Scaffold { padding ->
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+        return
     }
 
     if (!state.isActive) return
@@ -123,7 +139,7 @@ private fun CountdownRing(remainingSeconds: Int, progressFraction: Float) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // NFR: décompte ≥ 72dp — displayLarge is set to 72sp in ui/theme/Type.kt.
             Text(
-                text = String.format("%02d:%02d", minutes, seconds),
+                text = String.format(Locale.ROOT, "%02d:%02d", minutes, seconds),
                 style = MaterialTheme.typography.displayLarge,
             )
             Text(
@@ -138,9 +154,9 @@ private fun CountdownRing(remainingSeconds: Int, progressFraction: Float) {
 private fun StepListItem(timerStep: TimerStep) {
     val step = timerStep.step
     val (containerColor, labelRes) = when (timerStep.state) {
-        StepState.A_VENIR -> MaterialTheme.colorScheme.surfaceVariant to R.string.step_state_a_venir
-        StepState.AJOUTER_MAINTENANT -> MaterialTheme.colorScheme.tertiaryContainer to R.string.step_state_ajouter_maintenant
-        StepState.AJOUTEE -> GoalReachedGreen.copy(alpha = 0.18f) to R.string.step_state_ajoutee
+        CookingStepState.A_VENIR -> MaterialTheme.colorScheme.surfaceVariant to R.string.step_state_a_venir
+        CookingStepState.AJOUTER_MAINTENANT -> MaterialTheme.colorScheme.tertiaryContainer to R.string.step_state_ajouter_maintenant
+        CookingStepState.AJOUTEE -> GoalReachedGreen.copy(alpha = 0.18f) to R.string.step_state_ajoutee
     }
 
     Card(
