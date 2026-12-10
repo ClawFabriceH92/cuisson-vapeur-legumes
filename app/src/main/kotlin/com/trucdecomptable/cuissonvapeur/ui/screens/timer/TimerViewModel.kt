@@ -6,10 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.trucdecomptable.cuissonvapeur.alarm.CookingTimerService
 import com.trucdecomptable.cuissonvapeur.data.local.entity.CookingSessionEntity
 import com.trucdecomptable.cuissonvapeur.data.repository.CookingSessionRepository
-import com.trucdecomptable.cuissonvapeur.data.repository.VegetableRepository
-import com.trucdecomptable.cuissonvapeur.domain.plan.CookingPlan
-import com.trucdecomptable.cuissonvapeur.domain.plan.CookingPlanCalculator
 import com.trucdecomptable.cuissonvapeur.domain.plan.CookingStep
+import com.trucdecomptable.cuissonvapeur.domain.plan.CookingStepState
+import com.trucdecomptable.cuissonvapeur.domain.plan.CookingTimeline
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -21,12 +20,15 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** EF-18: a step's lifecycle, corrected vs the web (§1.1) to reflect *actual* readiness, not a fixed 30s guess. */
-enum class StepState { A_VENIR, AJOUTER_MAINTENANT, AJOUTEE }
-
-data class TimerStep(val step: CookingStep, val state: StepState)
+data class TimerStep(val step: CookingStep, val state: CookingStepState)
 
 data class TimerUiState(
+    /**
+     * Report §2.5: `true` until Room has actually emitted a session. Without
+     * it, `stateIn`'s initial `isActive = false` made the screen navigate away
+     * before the first (real) emission.
+     */
+    val isLoading: Boolean = true,
     val isActive: Boolean = false,
     val isPaused: Boolean = false,
     val totalSeconds: Int = 0,
@@ -34,7 +36,11 @@ data class TimerUiState(
     val steps: List<TimerStep> = emptyList(),
 ) {
     val progressFraction: Float
-        get() = if (totalSeconds <= 0) 0f else 1f - (remainingSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
+        get() = if (totalSeconds <= 0) {
+            0f
+        } else {
+            1f - (remainingSeconds.toFloat() / totalSeconds).coerceIn(0f, 1f)
+        }
 }
 
 /**
@@ -43,12 +49,15 @@ data class TimerUiState(
  * from a locally-held "remaining seconds" counter, so it stays correct even
  * if this ViewModel is recreated mid-cook — see §12.2 and
  * [CookingSessionRepository]).
+ *
+ * Start/elapsed/step-state rules come from [CookingTimeline], the same
+ * implementation the alarm repository uses, so "+2 min" can no longer move
+ * the start instant or rewind the labels (report §2.1/§2.2/§2.3).
  */
 @HiltViewModel
 class TimerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cookingSessionRepository: CookingSessionRepository,
-    private val vegetableRepository: VegetableRepository,
 ) : ViewModel() {
 
     private val nowMillis = MutableStateFlow(System.currentTimeMillis())
@@ -69,47 +78,58 @@ class TimerViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimerUiState())
 
     private fun toUiState(session: CookingSessionEntity?, now: Long): TimerUiState {
-        if (session == null || !session.isActive) return TimerUiState(isActive = false)
+        if (session == null || !session.isActive) {
+            return TimerUiState(isLoading = false, isActive = false)
+        }
 
-        val plan = recomputePlan(session)
-        val totalSeconds = plan.totalMinutes * 60
+        val plan = cookingSessionRepository.planFor(session)
+        if (plan == null) {
+            // Persisted ids no longer resolve (restored backup): let the
+            // screen leave instead of crashing the flow (report §8.1).
+            return TimerUiState(isLoading = false, isActive = false)
+        }
+
+        val totalMinutes = CookingTimeline.totalMinutes(
+            plan.totalMinutes,
+            session.extendedMinutesTotal,
+        )
+        val totalSeconds = totalMinutes * CookingTimeline.SECONDS_PER_MINUTE
 
         val remainingMillis = if (session.isPaused) {
             session.remainingMillisWhenPaused
         } else {
             (session.endEpochMillis - now).coerceAtLeast(0)
         }
-        val remainingSeconds = (remainingMillis / 1000).toInt()
+        val remainingSeconds = (remainingMillis / CookingTimeline.MILLIS_PER_SECOND).toInt()
 
-        val startEpochMillis = session.endEpochMillis - plan.totalMinutes * 60_000L
+        // The start instant is derived from end - (plan + extensions), never
+        // from end - plan only: extending moves `end` and the extended total
+        // by the same amount, so the elapsed time is unchanged.
         val elapsedSeconds = if (session.isPaused) {
-            totalSeconds - (session.remainingMillisWhenPaused / 1000).toInt()
+            (totalSeconds - remainingSeconds).coerceIn(0, totalSeconds)
         } else {
-            ((now - startEpochMillis) / 1000).toInt().coerceIn(0, totalSeconds)
+            CookingTimeline.elapsedSeconds(
+                startEpochMillis = CookingTimeline.startEpochMillis(
+                    session.endEpochMillis,
+                    totalMinutes,
+                ),
+                nowEpochMillis = now,
+                totalSeconds = totalSeconds,
+            )
         }
 
         val steps = plan.steps.map { step ->
-            val state = when {
-                elapsedSeconds >= step.readyOffsetMinutes * 60 -> StepState.AJOUTEE
-                elapsedSeconds >= step.startOffsetMinutes * 60 -> StepState.AJOUTER_MAINTENANT
-                else -> StepState.A_VENIR
-            }
-            TimerStep(step, state)
+            TimerStep(step, CookingTimeline.stepState(elapsedSeconds, step))
         }
 
         return TimerUiState(
+            isLoading = false,
             isActive = true,
             isPaused = session.isPaused,
             totalSeconds = totalSeconds,
             remainingSeconds = remainingSeconds,
             steps = steps,
         )
-    }
-
-    private fun recomputePlan(session: CookingSessionEntity): CookingPlan {
-        val ids = session.vegetableIdsCsv.split(",").filter { it.isNotBlank() }
-        val vegetables = ids.mapNotNull(vegetableRepository::findById)
-        return CookingPlanCalculator.compute(vegetables)
     }
 
     fun onPauseResumeToggle() {

@@ -9,6 +9,9 @@
 plugins {
     id("com.android.application") version "8.5.2"
     id("org.jetbrains.kotlin.android") version "2.0.21"
+    // Kotlin 2.0 requires the Compose compiler Gradle plugin (the old
+    // composeOptions/kotlinCompilerExtensionVersion wiring no longer exists).
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
     id("com.google.devtools.ksp") version "2.0.21-1.0.28"
     id("com.google.dagger.hilt.android") version "2.51.1"
 }
@@ -74,6 +77,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    // XML theme parent (Theme.Material3.DayNight.NoActionBar in res/values/themes.xml).
+    // Compose Material 3 does not ship that XML style; it comes from MDC-Android.
+    implementation("com.google.android.material:material:1.12.0")
 
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")

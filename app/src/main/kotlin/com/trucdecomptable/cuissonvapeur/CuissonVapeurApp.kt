@@ -49,8 +49,14 @@ class CuissonVapeurApp : Application() {
         ).apply {
             description = getString(R.string.notification_channel_end_alarm_desc)
             enableVibration(true)
-            setBypassDnd(true)
-            lockscreenVisibility = NotificationManager.IMPORTANCE_HIGH
+            // EF-23: AlarmActivity is the single sound producer (a Ringtone
+            // loop); without setSound(null) the channel also played the
+            // system sound on top of it (report §2.7). setBypassDnd was a
+            // no-op without ACCESS_NOTIFICATION_POLICY and the old value
+            // passed an *importance* where a VISIBILITY_* constant is
+            // expected (report §4.6).
+            setSound(null, null)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
 
         manager.createNotificationChannels(

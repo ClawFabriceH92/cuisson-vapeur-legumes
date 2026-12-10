@@ -36,7 +36,13 @@ fun SeasonBadge(seasons: Set<Season>, modifier: Modifier = Modifier) {
 @Composable
 fun seasonLabel(seasons: Set<Season>): String = when {
     seasons == ALL_YEAR -> stringResource(R.string.season_all_year)
-    else -> seasons.sortedBy { it.ordinal }.joinToString("/") { seasonName(it) }
+    else -> {
+        // A for loop (not joinToString's non-inline transform) so the
+        // composable seasonName() calls are legal inside a @Composable.
+        val labels = mutableListOf<String>()
+        for (season in seasons.sortedBy { it.ordinal }) labels += seasonName(season)
+        labels.joinToString("/")
+    }
 }
 
 @Composable

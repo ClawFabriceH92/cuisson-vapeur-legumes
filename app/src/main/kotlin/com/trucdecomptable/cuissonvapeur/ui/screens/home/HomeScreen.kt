@@ -132,7 +132,7 @@ fun HomeScreen(
     state.confirmModalPlan?.let { plan ->
         CookingOrderConfirmModal(
             plan = plan,
-            onConfirm = { viewModel.onConfirmStartCooking(onNavigateToTimer) },
+            onConfirm = { viewModel.onConfirmStartCooking() },
             onDismiss = viewModel::onDismissConfirmModal,
         )
     }

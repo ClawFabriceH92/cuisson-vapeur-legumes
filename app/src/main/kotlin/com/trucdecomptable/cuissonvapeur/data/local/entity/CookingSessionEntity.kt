@@ -43,7 +43,12 @@ data class CookingSessionEntity(
     val endEpochMillis: Long = 0L,
     /** Frozen remaining duration, captured on pause. Valid only while paused. */
     val remainingMillisWhenPaused: Long = 0L,
-    /** Cumulative minutes added via "+1 / +2 / +5" (EF-24), for display only. */
+    /**
+     * Cumulative minutes added via "+1 / +2 / +5" (EF-24). Used by
+     * [com.trucdecomptable.cuissonvapeur.domain.plan.CookingTimeline] to
+     * rebuild the real start instant (`end - total - extended`), so extending
+     * never shifts the step reminders (report §2.1/§3.4).
+     */
     val extendedMinutesTotal: Int = 0,
 ) {
     companion object {

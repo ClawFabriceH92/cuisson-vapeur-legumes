@@ -70,14 +70,16 @@ class HomeViewModel @Inject constructor(
     }
 
     /** EF-17 "Démarrer la cuisson": commits the real, timestamped session and its alarms. */
-    fun onConfirmStartCooking(onStarted: () -> Unit) {
+    fun onConfirmStartCooking() {
         val cart = uiState.value.cart
         if (cart.isEmpty()) return
         viewModelScope.launch {
             cookingSessionRepository.startCooking(cart)
             confirmModalPlan.value = null
             CookingTimerService.start(context)
-            onStarted()
+            // Navigation is driven by HomeScreen's effect on activeSession —
+            // a second explicit navigate here stacked a duplicate Timer
+            // entry (report §2.10).
         }
     }
 }

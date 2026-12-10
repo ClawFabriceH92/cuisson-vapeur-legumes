@@ -37,10 +37,15 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     ACTION_EXTEND -> {
                         val minutes = intent.getIntExtra(EXTRA_EXTEND_MINUTES, 2)
                         cookingSessionRepository.extend(minutes)
+                        // Report §2.8: without this the ongoing "Cuisson
+                        // terminée" notification stayed in the tray.
+                        context.getSystemService(NotificationManager::class.java)
+                            ?.cancel(NOTIFICATION_ID_END_ALARM)
                     }
 
                     ACTION_DISMISS_ALARM -> {
                         cookingSessionRepository.stop()
+                        CookingTimerService.stop(context)
                         context.getSystemService(NotificationManager::class.java)
                             ?.cancel(NOTIFICATION_ID_END_ALARM)
                     }

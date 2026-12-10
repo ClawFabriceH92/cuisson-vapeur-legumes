@@ -13,6 +13,8 @@
     <!-- Notifications -->
     <string name="alarm_notification_title">Cuisson terminée 🎉</string>
     <string name="alarm_notification_text">Tous vos légumes sont prêts.</string>
+    <string name="notifications_disabled_banner">Notifications désactivées : l\'alarme de fin et les rappels ne s\'afficheront pas.</string>
+    <string name="notifications_enable_action">Activer</string>
     <string name="step_reminder_title">%1$s — à ajouter</string>
     <string name="step_reminder_text">C\'est le moment d\'ajouter ce légume au panier vapeur.</string>
     <string name="notification_cooking_starting">Démarrage…</string>
