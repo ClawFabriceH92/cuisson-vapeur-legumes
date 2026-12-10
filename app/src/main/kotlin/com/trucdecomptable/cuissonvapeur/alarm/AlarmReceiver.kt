@@ -50,6 +50,24 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val extendPendingIntent = PendingIntent.getBroadcast(
+            context,
+            1,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = NotificationActionReceiver.ACTION_EXTEND
+                putExtra(NotificationActionReceiver.EXTRA_EXTEND_MINUTES, 2)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context,
+            2,
+            Intent(context, NotificationActionReceiver::class.java).apply {
+                action = NotificationActionReceiver.ACTION_DISMISS_ALARM
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val notification = NotificationCompat.Builder(context, CuissonVapeurApp.CHANNEL_END_ALARM)
             .setSmallIcon(R.drawable.ic_notification_steam)
             .setContentTitle(context.getString(R.string.alarm_notification_title))
@@ -59,7 +77,10 @@ class AlarmReceiver : BroadcastReceiver() {
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .setAutoCancel(true)
-            .setOngoing(true)
+            // EF-23/P1: the alarm notification carries its two actions and is
+            // swipe-dismissible (it used to be ongoing with no action at all).
+            .addAction(0, context.getString(R.string.action_extend_2min), extendPendingIntent)
+            .addAction(0, context.getString(R.string.alarm_ok_ready), dismissPendingIntent)
             .build()
 
         NotificationManagerCompatShim.notify(context, NOTIFICATION_ID_END_ALARM, notification)

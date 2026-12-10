@@ -11,6 +11,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.trucdecomptable.cuissonvapeur.alarm.CookingTimerService
 import com.trucdecomptable.cuissonvapeur.data.local.entity.AlarmSound
 import com.trucdecomptable.cuissonvapeur.data.local.entity.SettingsEntity
 import com.trucdecomptable.cuissonvapeur.data.repository.CookingSessionRepository
@@ -124,6 +125,7 @@ class AlarmViewModel @Inject constructor(
         stopRinging()
         viewModelScope.launch {
             cookingSessionRepository.stop()
+            CookingTimerService.stop(context)
             onDone()
         }
     }

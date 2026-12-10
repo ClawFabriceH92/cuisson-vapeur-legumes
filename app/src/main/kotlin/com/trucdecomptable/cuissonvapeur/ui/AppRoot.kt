@@ -1,5 +1,6 @@
 package com.trucdecomptable.cuissonvapeur.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -13,16 +14,19 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.NavType
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.trucdecomptable.cuissonvapeur.R
+import com.trucdecomptable.cuissonvapeur.ui.common.NotificationPermissionBanner
 import com.trucdecomptable.cuissonvapeur.ui.navigation.Destinations
 import com.trucdecomptable.cuissonvapeur.ui.screens.catalogue.CatalogueScreen
 import com.trucdecomptable.cuissonvapeur.ui.screens.catalogue.VegetableDetailScreen
@@ -80,46 +84,55 @@ fun AppRoot() {
             }
         },
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Destinations.HOME,
-            modifier = androidx.compose.ui.Modifier.padding(innerPadding),
-        ) {
-            composable(Destinations.HOME) {
-                HomeScreen(
-                    onNavigateToCatalogue = { navController.navigate(Destinations.CATALOGUE) },
-                    onNavigateToReglages = { navController.navigate(Destinations.REGLAGES) },
-                    onNavigateToTimer = { navController.navigate(Destinations.TIMER) },
-                )
-            }
-            composable(Destinations.CATALOGUE) {
-                CatalogueScreen(
-                    onOpenDetail = { vegetableId ->
-                        navController.navigate(Destinations.vegetableDetail(vegetableId))
-                    },
-                )
-            }
-            composable(
-                route = Destinations.VEGETABLE_DETAIL,
-                arguments = listOf(navArgument("vegetableId") { type = NavType.StringType }),
-            ) { backStackEntry ->
-                val vegetableId = backStackEntry.arguments?.getString("vegetableId").orEmpty()
-                VegetableDetailScreen(vegetableId = vegetableId, onBack = { navController.popBackStack() })
-            }
-            composable(Destinations.FAVORIS) {
-                FavorisScreen()
-            }
-            composable(Destinations.OBJECTIFS) {
-                ObjectifsScreen()
-            }
-            composable(Destinations.CONSEILS) {
-                ConseilsScreen()
-            }
-            composable(Destinations.REGLAGES) {
-                ReglagesScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Destinations.TIMER) {
-                TimerScreen(onSessionEnded = { navController.popBackStack(Destinations.HOME, inclusive = false) })
+        Column(modifier = Modifier.padding(innerPadding)) {
+            // Report §4.2: visible degraded state when notifications are refused.
+            NotificationPermissionBanner()
+            NavHost(
+                navController = navController,
+                startDestination = Destinations.HOME,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(Destinations.HOME) {
+                    HomeScreen(
+                        onNavigateToCatalogue = { navController.navigate(Destinations.CATALOGUE) },
+                        onNavigateToReglages = { navController.navigate(Destinations.REGLAGES) },
+                        // Report §2.10: navigation comes from HomeScreen's
+                        // state effect only; singleTop guards against a
+                        // duplicate entry if that effect re-runs.
+                        onNavigateToTimer = {
+                            navController.navigate(Destinations.TIMER) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable(Destinations.CATALOGUE) {
+                    CatalogueScreen(
+                        onOpenDetail = { vegetableId ->
+                            navController.navigate(Destinations.vegetableDetail(vegetableId))
+                        },
+                    )
+                }
+                composable(
+                    route = Destinations.VEGETABLE_DETAIL,
+                    arguments = listOf(navArgument("vegetableId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    val vegetableId = backStackEntry.arguments?.getString("vegetableId").orEmpty()
+                    VegetableDetailScreen(vegetableId = vegetableId, onBack = { navController.popBackStack() })
+                }
+                composable(Destinations.FAVORIS) {
+                    FavorisScreen()
+                }
+                composable(Destinations.OBJECTIFS) {
+                    ObjectifsScreen()
+                }
+                composable(Destinations.CONSEILS) {
+                    ConseilsScreen()
+                }
+                composable(Destinations.REGLAGES) {
+                    ReglagesScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Destinations.TIMER) {
+                    TimerScreen(onSessionEnded = { navController.popBackStack(Destinations.HOME, inclusive = false) })
+                }
             }
         }
     }
